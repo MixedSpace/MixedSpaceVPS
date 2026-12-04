@@ -254,6 +254,7 @@ namespace MixedSpace
 
         private void AttachNativeLogSink()
         {
+            MixedSpaceNativeLogBridge.ConfigureFile(m_Composition.WritePoseLogs);
             if (m_NativeLogCallbackRegistered)
                 return;
 
@@ -264,12 +265,10 @@ namespace MixedSpace
         }
 
         /// <summary>
-        /// 启动时将 Inspector 中选择的服务器环境写入 xrloc（测试为 0，生产为 1）。
-        /// 此处负责启动配置；MixedSpaceNativeAuthorization 也会在每次 xrloc 令牌校验前
-        /// 重新应用当前选择，以覆盖编辑器中未启动 SDK 就执行校验的路径。
-        /// Applies the Inspector server selection at startup: Test=0, Production=1.
-        /// MixedSpaceNativeAuthorization reapplies the current selection before each xrloc token check, covering editor
-        /// validation before SDK startup.
+        /// 启动时将统一环境开关写入 xrloc（正式为 0，测试为 1）。
+        /// 每次令牌校验前也会应用当前环境，覆盖编辑器中未启动 SDK 就执行校验的路径。
+        /// Selects the configured native server at startup (Production=0, Test=1).
+        /// Token verification selects the same production profile, including editor validation before SDK startup.
         /// </summary>
         private void ConfigureXrLocServer()
         {

@@ -28,6 +28,7 @@ namespace MixedSpace.XR
         private float m_PriorRadius;
         private SDKMapId[] m_MapIds = Array.Empty<SDKMapId>();
         private int m_PreviouslyLocalizedMapId;
+        internal MixedSpaceLocalizationDiagnostics Diagnostics { get; set; }
 
         public MixedSpaceCloudLocalization(
             MixedSpaceCloudOptions options,
@@ -130,10 +131,10 @@ namespace MixedSpace.XR
                 qy = rotation.y,
                 qz = rotation.z,
                 qw = rotation.w,
-                solverType = m_SolverType == MixedSpaceSolverType.Prior ? 4 : 0
+                solverType = MixedSpaceSolver.ToFlags(m_SolverType)
             };
 
-            if (m_SolverType == MixedSpaceSolverType.Prior &&
+            if (MixedSpaceSolver.UsesPositionPrior(m_SolverType) &&
                 m_PreviouslyLocalizedMapId != 0 &&
                 m_Maps.TryResolve(
                     m_PreviouslyLocalizedMapId,
@@ -146,6 +147,7 @@ namespace MixedSpace.XR
                     .RemovePlacement(mapPose)
                     .GetPosition();
                 priorPosition = MixedSpaceCoordinateFrame.ReflectXAxis(priorPosition);
+                request.priorMapId = record.Definition.Key;
                 request.priorX = priorPosition.x;
                 request.priorY = priorPosition.y;
                 request.priorZ = priorPosition.z;
@@ -164,9 +166,22 @@ namespace MixedSpace.XR
             IProgress<float> progress = m_OnProgress == null
                 ? null
                 : new Progress<float>(m_OnProgress);
-            SDKLocalizeResult result = await m_Cloud.Client.UploadAsync<
-                SDKLocalizeRequest,
-                SDKLocalizeResult>(request, capture, progress, cancellationToken);
+            var diagnostics = Diagnostics;
+            var call = diagnostics?.BeginCloud(profile, request, capture.Length);
+            var localizationTimer = System.Diagnostics.Stopwatch.StartNew();
+            SDKLocalizeResult result;
+            try
+            {
+                result = await m_Cloud.Client.UploadAsync<
+                    SDKLocalizeRequest,
+                    SDKLocalizeResult>(request, capture, progress, cancellationToken);
+                diagnostics?.CompleteCloud(call, result, localizationTimer.ElapsedMilliseconds);
+            }
+            catch (Exception exception)
+            {
+                diagnostics?.Failed(call, exception, localizationTimer.ElapsedMilliseconds);
+                throw;
+            }
             float elapsed = m_Clock.RealtimeSinceStartup - startedAt;
             if (result.error != "none" || !result.success || result.map <= 0)
             {

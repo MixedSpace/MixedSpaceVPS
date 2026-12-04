@@ -122,6 +122,13 @@ namespace MixedSpace
     /// </summary>
     internal static class MixedSpaceNativeLogBridge
     {
+        private static volatile string s_LogPath;
+
+        internal static void ConfigureFile(bool enabled)
+        {
+            s_LogPath = enabled ? XR.MixedSpacePoseLogFiles.GetPath("xrloc_native.log") : null;
+        }
+
         [AOT.MonoPInvokeCallback(typeof(LogCallback))]
         public static void Receive(IntPtr ansiString)
         {
@@ -129,6 +136,13 @@ namespace MixedSpace
             try
             {
                 string message = System.Runtime.InteropServices.Marshal.PtrToStringAnsi(ansiString);
+                string path = s_LogPath;
+                if (path != null)
+                {
+                    string line = DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
+                        + " " + MixedSpaceLogText.Redact(message).Replace("\r", "\\r").Replace("\n", "\\n");
+                    XR.MixedSpacePoseJournalWriter.Append(path, line);
+                }
                 MixedSpaceLogger.Log("Plugin: " + message,
                     MixedSpaceLogger.LoggingLevel.Verbose, "NativePlugin");
             }

@@ -57,7 +57,9 @@ namespace MixedSpace
             int? priorMapKey,
             Vector3 priorPosition,
             int neighborCount,
-            float radius)
+            float radius,
+            Vector3 priorScale,
+            float filterRadius)
         {
             Solver = solver;
             HasPrior = hasPrior;
@@ -65,6 +67,8 @@ namespace MixedSpace
             PriorPosition = priorPosition;
             NeighborCount = neighborCount;
             Radius = radius;
+            PriorScale = priorScale;
+            FilterRadius = filterRadius;
         }
 
         public MixedSpaceSolverType Solver { get; }
@@ -73,6 +77,8 @@ namespace MixedSpace
         public Vector3 PriorPosition { get; }
         public int NeighborCount { get; }
         public float Radius { get; }
+        public Vector3 PriorScale { get; }
+        public float FilterRadius { get; }
 
         public static MixedSpaceNativeLocalizationQuery Unconstrained(
             MixedSpaceSolverType solver)
@@ -83,6 +89,8 @@ namespace MixedSpace
                 null,
                 Vector3.zero,
                 0,
+                0f,
+                Vector3.one,
                 0f);
         }
 
@@ -100,8 +108,19 @@ namespace MixedSpace
             int? mapKey,
             Vector3 priorPosition,
             int neighborCount,
-            float radius)
+            float radius) => Around(mapKey, priorPosition, neighborCount, radius, Vector3.one, 0f);
+
+        public static MixedSpaceNativeLocalizationQuery Around(
+            int? mapKey,
+            Vector3 priorPosition,
+            int neighborCount,
+            float radius,
+            Vector3 priorScale,
+            float filterRadius,
+            MixedSpaceSolverType solver = MixedSpaceSolverType.Prior)
         {
+            if (!MixedSpaceSolver.UsesPositionPrior(solver))
+                throw new ArgumentOutOfRangeException(nameof(solver), "A position-prior solver is required.");
             if (mapKey.HasValue && mapKey.Value <= 0)
                 throw new ArgumentOutOfRangeException(nameof(mapKey), "Map key must be positive.");
             if (neighborCount < 0)
@@ -112,12 +131,14 @@ namespace MixedSpace
                 throw new ArgumentOutOfRangeException(nameof(radius), "Prior radius cannot be negative.");
 
             return new MixedSpaceNativeLocalizationQuery(
-                MixedSpaceSolverType.Prior,
+                solver,
                 true,
                 mapKey,
                 priorPosition,
                 neighborCount,
-                radius);
+                radius,
+                priorScale,
+                filterRadius);
         }
     }
 

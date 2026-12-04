@@ -2,7 +2,7 @@
 Native binding for the xrloc payload (xrloc.dll on desktop, libxrloc.so on
 Android, libxrloc.a linked into the executable on iOS — hence __Internal there).
 The payload exports the same Cdecl symbols on all three platforms; the
-MixedSpaceXrLocServer identifies the production authentication profile.
+MixedSpaceXrLocServer identifies the selected authentication profile.
 All XrLoc* DllImport declarations live here — keep this the single binding
 surface for the xrloc library; business logic should not P/Invoke it directly.
 Signatures mirror xrloc_c.h byte for byte. Two traps are worth keeping in mind
@@ -18,12 +18,13 @@ using System.Runtime.InteropServices;
 namespace MixedSpace
 {
     /// <summary>
-    /// SDK 使用的原生正式服务器环境。
-    /// Production server profile used by the SDK.
+    /// SDK 使用的原生服务环境。
+    /// Native server profiles used by the SDK.
     /// </summary>
     public enum MixedSpaceXrLocServer
     {
-        Production = 0
+        Production = 0,
+        Test = 1
     }
 }
 
@@ -132,9 +133,8 @@ namespace MixedSpace
     }
 
     /// <summary>
-    /// XRLoc 2.3.0 的位置先验。原生结构中的 int32 后有 4 字节填充，随后是三个 double。
-    /// XRLoc 2.3.0 position prior. Native alignment places three doubles after
-    /// the map ID and its four bytes of padding.
+    /// 地图位置、椭球搜索范围及结果过滤半径。按 8 字节对齐，共 72 字节。
+    /// Map position, ellipsoid search bounds and result filter radius; 72 bytes with 8-byte alignment.
     /// </summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct MixedSpaceXrLocPosePrior
@@ -143,6 +143,11 @@ namespace MixedSpace
         public double x;
         public double y;
         public double z;
+        public double scaleX;
+        public double scaleY;
+        public double scaleZ;
+        public double radius;
+        public double filterRadius;
     }
 
     /// <summary>
@@ -193,12 +198,12 @@ namespace MixedSpace
         private static extern int VerifyKeyRaw([MarshalAs(UnmanagedType.LPStr)] string localKey);
 
         /// <summary>
-        /// 验证令牌前选择原生正式服务器环境，成功返回 0。
-        /// Selects the production native server before token verification. Returns 0 on success.
+        /// 验证令牌前选择当前原生环境，成功返回 0。
+        /// Selects the configured native server before token verification. Returns 0 on success.
         /// </summary>
         internal static int SetServer()
         {
-            return SetIntegerRaw("Server", (int)MixedSpaceXrLocServer.Production);
+            return SetIntegerRaw("Server", MixedSpaceEnvironment.XrLocServerId);
         }
 
         /// <summary>
@@ -286,7 +291,7 @@ namespace MixedSpace
         /// <summary>
         /// 搜索显式传入的已加载地图 ID，可传入采集旋转四元数帮助确定图像方向。
         /// Searches the supplied map IDs. The optional capture rotation quaternion
-        /// guides image orientation.
+        /// guides image orientation and supplies the gravity prior when the Lean flag is set.
         /// </summary>
         [DllImport(Library, EntryPoint = "XrLocLocalize", CallingConvention = CallingConvention.Cdecl)]
         internal static extern int Localize(

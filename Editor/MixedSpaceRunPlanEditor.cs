@@ -29,6 +29,7 @@ namespace MixedSpace.EditorTools
                     using (new EditorGUI.IndentLevelScope())
                     {
                         Draw("m_PoseFusionRefineThresholdDist", "Refine Distance (m)");
+                        Draw("m_PoseFusionDiffTransThreshold", "Diff Trans Threshold (m)");
                         Draw("m_PoseFusionRefineThresholdAngle", "Refine Angle (°)");
                     }
                 }
@@ -57,6 +58,12 @@ namespace MixedSpace.EditorTools
             {
                 enterChildren = false;
                 if (property.name == "m_ActivationMode") continue;
+                if (property.name == "m_SolverType")
+                {
+                    property.intValue = EditorGUILayout.IntPopup("Solver Type", property.intValue,
+                        new[] { "Default", "Lean (4DoF)", "Prior", "Lean + Prior" }, new[] { 0, 1, 2, 5 });
+                    continue;
+                }
                 EditorGUILayout.PropertyField(property, true);
             }
         }

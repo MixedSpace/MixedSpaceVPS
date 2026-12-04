@@ -23,6 +23,8 @@ namespace MixedSpace.XR
         private MixedSpaceSolverType m_SolverType;
         private int m_PriorNearestNeighborCount;
         private float m_PriorRadius;
+        private Vector3 m_PriorScale;
+        private float m_FilterRadius;
         private SDKMapId[] m_MapIds = Array.Empty<SDKMapId>();
         private int m_PreviouslyLocalizedMapId;
 
@@ -54,6 +56,8 @@ namespace MixedSpace.XR
             m_SolverType = options.SolverType;
             m_PriorNearestNeighborCount = options.PriorNearestNeighborCount;
             m_PriorRadius = options.PriorRadius;
+            m_PriorScale = options.PriorScale;
+            m_FilterRadius = options.FilterRadius;
         }
 
         public string ProviderId => MixedSpaceProviderIds.OnDevice;
@@ -66,6 +70,8 @@ namespace MixedSpace.XR
             m_PriorNearestNeighborCount =
                 plan.PriorNearestNeighborCountMin ?? m_PriorNearestNeighborCount;
             m_PriorRadius = plan.PriorRadius ?? m_PriorRadius;
+            m_PriorScale = plan.PriorScale ?? m_PriorScale;
+            m_FilterRadius = plan.FilterRadius ?? m_FilterRadius;
 
             var maps = new HashSet<int>(m_MapIds.Select(value => value.id));
             if (plan.Additions != null)
@@ -90,7 +96,7 @@ namespace MixedSpace.XR
             float startedAt = m_Clock.RealtimeSinceStartup;
 
             MixedSpaceNativeLocalizationQuery query;
-            if (m_SolverType == MixedSpaceSolverType.Prior &&
+            if (MixedSpaceSolver.UsesPositionPrior(m_SolverType) &&
                 m_PreviouslyLocalizedMapId != 0 &&
                 m_Maps.TryResolve(
                     m_PreviouslyLocalizedMapId,
@@ -108,7 +114,10 @@ namespace MixedSpace.XR
                     record.Definition.Key,
                     priorPosition,
                     m_PriorNearestNeighborCount,
-                    m_PriorRadius);
+                    m_PriorRadius,
+                    m_PriorScale,
+                    m_FilterRadius,
+                    m_SolverType);
             }
             else
             {

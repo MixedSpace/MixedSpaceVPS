@@ -16,7 +16,7 @@ namespace MixedSpace
     /// </summary>
     public class MixedSpaceSDK : MonoBehaviour
     {
-        public const string PackageVersion = "2.0.1";
+        public const string PackageVersion = "2.0.2";
 
         [SerializeField] private MixedSpaceRunPlan m_RunPlan;
         [SerializeField, Tooltip("Display on-device logs and error popups, including token validation, localization and pose fusion.")]
@@ -39,10 +39,10 @@ namespace MixedSpace
         [SerializeField, HideInInspector] private string m_ServerAddressLocalize = MixedSpaceNetworkEnvironment.DefaultLocalizeServer;
         
         /// <summary>
-        /// SDK 使用的原生 xrloc 正式环境。
-        /// Production xrloc server profile used by the SDK.
+        /// SDK 当前选择的原生 xrloc 服务环境。
+        /// Selected native xrloc server profile used by the SDK.
         /// </summary>
-        public int XrLocServer => (int)MixedSpaceXrLocServer.Production;
+        public int XrLocServer => MixedSpaceEnvironment.XrLocServerId;
 
         /// <summary>
         /// 用于验证及云请求的开发者令牌。

@@ -228,6 +228,7 @@ namespace MixedSpace.ServiceContracts
         public double qz;
         public double qw;
         public int solverType;
+        public int priorMapId;
         public double priorX;
         public double priorY;
         public double priorZ;
@@ -254,6 +255,7 @@ namespace MixedSpace.ServiceContracts
         public double qz;
         public double qw;
         public int solverType;
+        public int priorMapId;
         public double priorX;
         public double priorY;
         public double priorZ;

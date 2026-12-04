@@ -17,15 +17,15 @@ namespace MixedSpace
         [SerializeField, Tooltip("写入定位图像、位姿、融合和时间戳诊断文件。World 输出可能逐帧写入；重新启动运行时后生效。\nWrite localization images and pose, fusion and timestamp diagnostics to disk. World output may write every frame. Restart the runtime to apply.")]
         private bool m_WritePoseLogs;
 
-        // Inspector 只显示距离和旋转纠偏阈值；其余字段仍会序列化并写入融合配置。
-        // The Inspector exposes distance and rotation refinement. All fields remain serialized and included in the fusion config.
+        // Inspector 显示距离、旋转纠偏及平移差阈值；其余字段仍会写入融合配置。
+        // The Inspector exposes refinement and translation difference thresholds. All fields remain included in the fusion config.
         [SerializeField, HideInInspector, Min(0f), Tooltip("PoseFusion 绕 X 轴的角度阈值，单位为度。\nPoseFusion x-axis angle threshold in degrees.")]
         private float m_PoseFusionXAxisAngleThreshold;
         [SerializeField, HideInInspector, Min(0f), Tooltip("PoseFusion 绕 Z 轴的角度阈值，单位为度。\nPoseFusion z-axis angle threshold in degrees.")]
         private float m_PoseFusionZAxisAngleThreshold;
         [SerializeField, Min(0f), Tooltip("PoseFusion 距离纠偏阈值，单位为米。\nPoseFusion distance threshold for refinement in meters.")]
         private float m_PoseFusionRefineThresholdDist = 0.2f;
-        [SerializeField, HideInInspector, Min(0f), Tooltip("PoseFusion 判断位姿无效的平移差阈值，单位为米。\nPoseFusion translation difference threshold for invalid poses in meters.")]
+        [SerializeField, Min(0f), Tooltip("PoseFusion 判断位姿无效的平移差阈值，单位为米。\nPoseFusion translation difference threshold for invalid poses in meters.")]
         private float m_PoseFusionDiffTransThreshold = 0.5f;
         [SerializeField, Min(0f), Tooltip("PoseFusion 旋转纠偏阈值，单位为度。\nPoseFusion rotation threshold for refinement in degrees.")]
         private float m_PoseFusionRefineThresholdAngle = 1f;

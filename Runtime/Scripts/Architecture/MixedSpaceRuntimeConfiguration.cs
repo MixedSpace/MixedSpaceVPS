@@ -165,17 +165,23 @@ namespace MixedSpace
     public sealed class MixedSpaceOnDeviceOptions
     {
         [SerializeField] private MixedSpaceProviderActivationMode m_ActivationMode = MixedSpaceProviderActivationMode.Always;
-        [SerializeField, Tooltip("Prior 使用可靠的地图位置帮助 XRLoc 选择定位候选。\nPrior uses a reliable map position to rank XRLoc localization candidates.")]
+        [SerializeField, Tooltip("Lean 使用重力先验；Prior 使用位置先验；Lean And Prior 同时启用两者。\nLean uses gravity; Prior uses position; Lean And Prior combines both.")]
         private MixedSpaceSolverType m_SolverType = MixedSpaceSolverType.Lean;
-        [SerializeField, Min(0), Tooltip("供支持近邻数的自定义定位器使用。\nUsed by custom localizers that support a neighbor count.")]
+        [SerializeField, HideInInspector, Min(0)]
         private int m_PriorNearestNeighborCount;
-        [SerializeField, Min(0f), Tooltip("供支持搜索半径的自定义定位器使用。\nUsed by custom localizers that support a search radius.")]
+        [SerializeField, Min(0f), Tooltip("位置先验搜索半径，单位米；0 使用原生默认值 50 米。\nPosition-prior search radius in meters; 0 uses the native default of 50 m.")]
         private float m_PriorRadius;
+        [SerializeField, Tooltip("地图坐标系各轴的搜索缩放；1 为等比例，小于 1 扩大，大于 1 缩小。\nPer-axis map-space scale: 1 is uniform, below 1 widens, above 1 narrows the search.")]
+        private Vector3 m_PriorScale = Vector3.one;
+        [SerializeField, Min(0f), Tooltip("位置先验结果过滤半径，单位米，按 Prior Scale 计算距离；0 关闭过滤。\nResult filter radius in meters, using Prior Scale for distance; 0 disables filtering.")]
+        private float m_FilterRadius;
 
         public MixedSpaceProviderActivationMode ActivationMode { get => m_ActivationMode; set => m_ActivationMode = value; }
         public MixedSpaceSolverType SolverType { get => m_SolverType; set => m_SolverType = value; }
         public int PriorNearestNeighborCount { get => m_PriorNearestNeighborCount; set => m_PriorNearestNeighborCount = Mathf.Max(0, value); }
         public float PriorRadius { get => m_PriorRadius; set => m_PriorRadius = Mathf.Max(0f, value); }
+        public Vector3 PriorScale { get => m_PriorScale; set => m_PriorScale = value; }
+        public float FilterRadius { get => m_FilterRadius; set => m_FilterRadius = Mathf.Max(0f, value); }
     }
 
     [Serializable]

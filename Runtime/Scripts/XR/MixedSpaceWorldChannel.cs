@@ -25,8 +25,6 @@ namespace MixedSpace.XR
         private bool? m_LastLoggedTracking;
         private bool m_Disposed;
         private MixedSpaceAlignmentSolution m_LastObservation;
-        private long m_ObservationSequence;
-        private float m_NextDiagnosticTime;
         private float m_NextFailureLogTime;
         private long m_LastSubmittedTrackingTimestamp;
         private long m_LastHandledTrackingLossTimestamp;
@@ -156,9 +154,6 @@ namespace MixedSpace.XR
             CommitObservation(solution);
             if (m_WritePoseLogs)
             {
-                TraceAlignment("submit", output.TimestampNanoseconds, sample.IsTracking, null,
-                    new[] { "map_to_native", "capture_to_native", "add_localization" },
-                    new[] { mapConversion, trackingConversion, submission });
                 MixedSpaceLocalizationJournal.AppendLocalizationLog(output, localization);
             }
         }
@@ -178,8 +173,6 @@ namespace MixedSpace.XR
                 View.IsPoseReliable = false;
                 // 此处只清除托管侧的观测状态，保留原生融合会话。
                 // Clear the last managed observation without resetting the native fusion session.
-                if (m_WritePoseLogs)
-                    TraceAlignment("clear", 0, false, null, null, null);
                 return Task.CompletedTask;
             }
             catch (Exception exception) { return Task.FromException(exception); }
@@ -279,8 +272,7 @@ namespace MixedSpace.XR
             Matrix4x4 pose = new Matrix4x4();
             for (int i = 0; i < 16; i++)
                 pose[i] = m_UnityWorldPose[i];
-            if (!View.TryApplyPose(pose, out bool transformWritten, m_WritePoseLogs,
-                sample.TimestampNanoseconds, sample, fusionResult))
+            if (!View.TryApplyPose(pose, out bool transformWritten))
             {
                 ReportOutputFailure("invalid_world_pose", -3);
                 return;
@@ -290,13 +282,6 @@ namespace MixedSpace.XR
             {
                 ++m_CadenceOutputs;
                 if (transformWritten) ++m_CadenceWorldWrites;
-            }
-            if (m_WritePoseLogs && Time.realtimeSinceStartup >= m_NextDiagnosticTime)
-            {
-                m_NextDiagnosticTime = Time.realtimeSinceStartup + 1f;
-                TraceAlignment("fusion_output", sample.TimestampNanoseconds, sample.IsTracking, pose,
-                    new[] { "tracking_to_native", "get_transform", "output_to_unity" },
-                    new[] { trackingConversion, fusionResult, outputConversion });
             }
         }
 
@@ -371,8 +356,6 @@ namespace MixedSpace.XR
             m_FusionResetFailed = result != 0;
             if (m_FusionResetFailed)
                 MixedSpaceLogger.LogWarning($"PoseFusionReset failed after tracking loss with code {result}.");
-            if (m_WritePoseLogs)
-                TraceAlignment("tracking_loss_reset", lostAt, false, null, new[] { "PoseFusionReset" }, new[] { result });
 
             return !m_FusionResetFailed;
         }
@@ -383,14 +366,6 @@ namespace MixedSpace.XR
                 return;
             m_Disposed = true;
             m_PoseFusion?.Dispose();
-        }
-
-        private void TraceAlignment(string stage, long timestamp, bool tracking, Matrix4x4? output,
-            string[] operations, int[] returnCodes)
-        {
-            if (m_WritePoseLogs && View)
-                MixedSpaceLocalizationJournal.AppendAlignmentDiagnostic(View, m_ObservationSequence,
-                    m_LastObservation, stage, timestamp, tracking, output, operations, returnCodes);
         }
 
         private float[] ConvertToNative(Matrix4x4 pose, out int returnCode)
@@ -407,8 +382,6 @@ namespace MixedSpace.XR
         private void CommitObservation(MixedSpaceAlignmentSolution solution)
         {
             m_LastObservation = solution;
-            ++m_ObservationSequence;
-            m_NextDiagnosticTime = 0;
         }
 
         private int ApplyFusionConfig(IMixedSpacePoseFusion fusion)
@@ -470,7 +443,6 @@ namespace MixedSpace.XR
                 matrix.m03, matrix.m13, matrix.m23, matrix.m33
             };
         }
-
 
         private void ThrowIfDisposed()
         {

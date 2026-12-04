@@ -7,9 +7,9 @@ namespace MixedSpace
     internal static class MixedSpaceNativeAuthorization
     {
         /// <summary>
-        /// 仅原生状态 0 表示验证成功。验证前配置正式服务器，库加载失败交给运行时诊断。
+        /// 仅原生状态 0 表示验证成功。验证前配置当前环境的服务器，库加载失败交给运行时诊断。
         /// Returns true only for native status zero; loading failures propagate to runtime diagnostics.
-        /// The production server is selected before validation, including editor map operations.
+        /// The configured server is selected before validation, including editor map operations.
         /// </summary>
         internal static bool Validate(string developerToken)
         {

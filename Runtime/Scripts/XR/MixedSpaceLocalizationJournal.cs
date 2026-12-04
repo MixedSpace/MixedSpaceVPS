@@ -44,11 +44,8 @@ namespace MixedSpace.XR
     }
 
     /// <summary>
-    /// 每次成功提交将原生融合输入及采集位姿写为一行 JSON，保留字段名、时间单位和追加方式以便离线比较；World 输出矩阵及 Unity 位姿另存，日志失败不打断定位。
-    /// Writes native fusion input and its capture pose as one JSON line per successful submission.
-    /// Preserves field names, timestamp units and append behavior for offline comparison.
-    /// Also records World output matrices and their extracted Unity pose in a separate file.
-    /// Logging failures are reported without interrupting localization.
+    /// 保存追踪状态、融合输入和渲染对照日志；写入失败不影响定位流程。
+    /// Records tracking status, fusion inputs and rendering comparisons without interrupting localization.
     /// </summary>
     internal static class MixedSpaceLocalizationJournal
     {
@@ -165,6 +162,9 @@ namespace MixedSpace.XR
                     {
                         map_id = prior.mapId,
                         position = new[] { prior.x, prior.y, prior.z },
+                        prior_scale = new[] { prior.scaleX, prior.scaleY, prior.scaleZ },
+                        prior_radius = prior.radius,
+                        filter_radius = prior.filterRadius,
                         search_map_ids = mapIds,
                         solver = solver,
                         rotation_angle = rotationAngle,
@@ -212,6 +212,9 @@ namespace MixedSpace.XR
         {
             public int map_id;
             public double[] position;
+            public double[] prior_scale;
+            public double prior_radius;
+            public double filter_radius;
             public int[] search_map_ids;
             public int solver;
             public int rotation_angle;
@@ -251,50 +254,6 @@ namespace MixedSpace.XR
             catch (Exception exception)
             {
                 MixedSpaceLogger.LogError("Fusion cadence log write failed (" + exception.GetType().Name + ").");
-            }
-        }
-
-        /// <summary>
-        /// 将目标世界矩阵、融合输出与场景实际矩阵关联到同一定位序号。
-        /// 返回码保留原值；未取得原生接口契约前不推断是否接受观测。
-        /// Correlates target world, fusion output and actual scene matrices with one localization
-        /// sequence. Preserve raw return codes; do not infer observation acceptance without the native contract.
-        /// </summary>
-        internal static void AppendAlignmentDiagnostic(MixedSpaceWorldRoot world, long sequence,
-            MixedSpaceAlignmentSolution observation, string stage, long timestamp, bool tracking,
-            Matrix4x4? output, string[] operations, int[] returnCodes)
-        {
-            try
-            {
-                var entry = new AlignmentDiagnostic
-                {
-                    stage = stage, observation_sequence = sequence,
-                    world_instance_id = GetWorldLogId(world), world_name = world.name,
-                    map_id = observation?.MapKey ?? 0, confidence = observation?.Confidence ?? 0,
-                    observation_timestamp_ns = observation?.TimestampNanoseconds ?? 0,
-                    sample_timestamp_ns = timestamp, tracking = tracking,
-                    host_realtime_seconds = Time.realtimeSinceStartup,
-                    target_world_matrix = observation == null ? null : MatrixValues(observation.WorldPose),
-                    capture_tracking_matrix = observation == null ? null : MatrixValues(observation.TrackerPose),
-                    localized_map_matrix = observation == null ? null : MatrixValues(observation.MapPose),
-                    raw_localized_position = observation?.LocalizedPosition ?? Vector3.zero,
-                    raw_localized_rotation = observation?.LocalizedRotation ?? Quaternion.identity,
-                    camera_orientation = observation?.CameraOrientation ?? Quaternion.identity,
-                    map_translation = observation?.Placement.Translation ?? Vector3.zero,
-                    map_orientation = observation?.Placement.Orientation ?? Quaternion.identity,
-                    map_scale = observation?.Placement.Scale ?? Vector3.one,
-                    output_matrix = output.HasValue ? MatrixValues(output.Value) : null,
-                    output_valid = output.HasValue && output.Value.ValidTRS(),
-                    output_usable = output.HasValue && MixedSpaceWorldRoot.TryPreparePose(output.Value, out _),
-                    actual_world_matrix = MatrixValues(world.CurrentPose),
-                    operations = operations, return_codes = returnCodes
-                };
-                MixedSpacePoseJournalWriter.Append(MixedSpacePoseLogFiles.GetPath("alignment_diagnostics.json"),
-                    JsonUtility.ToJson(entry));
-            }
-            catch (Exception e)
-            {
-                MixedSpaceLogger.LogError("Alignment diagnostic write failed (" + e.GetType().Name + ").");
             }
         }
 
@@ -399,99 +358,6 @@ namespace MixedSpace.XR
             public bool reliable;
             public float[] world_matrix;
             public float[] parent_world_matrix;
-        }
-
-        [Serializable]
-        private sealed class AlignmentDiagnostic
-        {
-            public string stage;
-            public long observation_sequence;
-            public long world_instance_id;
-            public string world_name;
-            public int map_id;
-            public int confidence;
-            public long observation_timestamp_ns;
-            public long sample_timestamp_ns;
-            public float host_realtime_seconds;
-            public bool tracking;
-            public float[] target_world_matrix;
-            public float[] capture_tracking_matrix;
-            public float[] localized_map_matrix;
-            public Vector3 raw_localized_position;
-            public Quaternion raw_localized_rotation;
-            public Quaternion camera_orientation;
-            public Vector3 map_translation;
-            public Quaternion map_orientation;
-            public Vector3 map_scale;
-            public float[] output_matrix;
-            public bool output_valid;
-            // output_valid 保留原始矩阵校验结果；此字段记录容差规范化后能否应用。
-            // output_valid preserves the raw validation result; this field records usability after tolerance-based
-            // normalization.
-            public bool output_usable;
-            public float[] actual_world_matrix;
-            public string[] operations;
-            public int[] return_codes;
-        }
-
-        /// <summary>
-        /// 记录融合输出及实际 Transform 写入状态。有效但相同的输出仍会记录。
-        /// Records the fused pose and whether it wrote the scene transform, including valid unchanged outputs.
-        /// </summary>
-        internal static void AppendWorldPoseLog(MixedSpaceWorldRoot world, Matrix4x4 pose,
-            bool applied, bool transformWritten, Vector3 position, Quaternion rotation, long timestampNanoseconds,
-            MixedSpacePlatformPoseSample? trackingSample = null, int? fusionReturnCode = null)
-        {
-            try
-            {
-                var matrix = new float[16];
-                for (int i = 0; i < matrix.Length; i++) matrix[i] = pose[i];
-                var entry = new WorldPoseLogEntry
-                {
-                    timestamp_ms = timestampNanoseconds / 1000000,
-                    timestamp = timestampNanoseconds,
-                    world_instance_id = GetWorldLogId(world),
-                    world_name = world.name,
-                    matrix_column_major = matrix,
-                    applied = applied,
-                    transform_written = transformWritten,
-                    position = applied ? new[] { position.x, position.y, position.z } : null,
-                    rotation = applied ? new[] { rotation.x, rotation.y, rotation.z, rotation.w } : null,
-                    tracking = trackingSample?.IsTracking ?? false,
-                    tracking_timestamp_source = (trackingSample?.TimestampSource ?? MixedSpaceTrackingTimestampSource.Unspecified).ToString(),
-                    tracking_position = trackingSample.HasValue ? new[]
-                        { trackingSample.Value.Position.x, trackingSample.Value.Position.y, trackingSample.Value.Position.z } : null,
-                    tracking_rotation = trackingSample.HasValue ? new[]
-                        { trackingSample.Value.Rotation.x, trackingSample.Value.Rotation.y,
-                          trackingSample.Value.Rotation.z, trackingSample.Value.Rotation.w } : null,
-                    fusion_return_code = fusionReturnCode ?? 0
-                };
-                MixedSpacePoseJournalWriter.Append(MixedSpacePoseLogFiles.GetPath("world_applied_poses.json"),
-                    JsonUtility.ToJson(entry));
-            }
-            catch (Exception exception)
-            {
-                MixedSpaceLogger.LogError("World pose log write failed (" + exception.GetType().Name + ").");
-            }
-        }
-
-        [Serializable]
-        private sealed class WorldPoseLogEntry
-        {
-            public long timestamp_ms;
-            public long timestamp;
-            public long world_instance_id;
-            public string world_name;
-            public float[] matrix_column_major;
-            public bool applied;
-            public bool transform_written;
-            public float[] position;
-            public float[] rotation;
-            public bool tracking;
-            public string tracking_timestamp_source;
-            public float[] tracking_position;
-            public float[] tracking_rotation;
-            public int fusion_return_code;
         }
 
         /// <summary>

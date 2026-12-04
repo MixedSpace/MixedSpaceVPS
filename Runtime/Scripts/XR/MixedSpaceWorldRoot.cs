@@ -32,16 +32,11 @@ namespace MixedSpace.XR
             m_InitialPose = CurrentPose;
         }
 
-        internal bool TryApplyPose(Matrix4x4 pose, out bool transformWritten, bool writePoseLog = false,
-            long timestampNanoseconds = 0, MixedSpacePlatformPoseSample? trackingSample = null,
-            int? fusionReturnCode = null)
+        internal bool TryApplyPose(Matrix4x4 pose, out bool transformWritten)
         {
             transformWritten = false;
             if (!TryPreparePose(pose, out Matrix4x4 prepared))
             {
-                if (writePoseLog)
-                    MixedSpaceLocalizationJournal.AppendWorldPoseLog(this, pose, false, false,
-                        Vector3.zero, Quaternion.identity, timestampNanoseconds, trackingSample, fusionReturnCode);
                 return false;
             }
 
@@ -63,9 +58,6 @@ namespace MixedSpace.XR
                 m_LastWrittenPose = new Pose(position, rotation);
                 transformWritten = true;
             }
-            if (writePoseLog)
-                MixedSpaceLocalizationJournal.AppendWorldPoseLog(this, pose, true, transformWritten,
-                    position, rotation, timestampNanoseconds, trackingSample, fusionReturnCode);
             return true;
         }
 
